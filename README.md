@@ -92,3 +92,14 @@ New-Item -ItemType Junction -Path .venv-ppo-win\Lib\site-packages\metadrive\asse
 $checkpoint = (Get-Content results/ppo-validation/selection.json -Raw | ConvertFrom-Json).selected.checkpoint
 .\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy ppo --checkpoint $checkpoint --split validation --seed 1002 --render --output results/ppo-demo
 ```
+
+## Learn from IDM demonstrations
+
+Collect applied controls on training seeds, then fit a policy by imitation. The trainer skips failed or collision episodes and pairs each observation with the control applied on that step. It saves a PPO-compatible checkpoint, a per-epoch loss CSV, and the training settings. The checkpoint contains a trained steering and throttle policy. PPO reinforcement learning is a separate phase.
+
+```powershell
+$expertRun = "data/expert-$(Get-Date -Format yyyyMMdd-HHmmss)"
+.\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy idm --split train --limit 5 --output "$expertRun/results" --telemetry "$expertRun"
+.\.venv-ppo-win\Scripts\python.exe -B -m src.imitate --expert $expertRun --output models/ppo-imitation
+.\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy ppo --checkpoint models/ppo-imitation/final.zip --split validation --seed 1002 --render --output "results/imitation-replay-$(Get-Date -Format yyyyMMdd-HHmmss)"
+```
