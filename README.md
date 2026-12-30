@@ -117,3 +117,5 @@ To record a lane recovery example, use `--spawn-lateral 0.5` on an IDM training 
 $recovery = "data/recovery-$(Get-Date -Format yyyyMMdd-HHmmss)"
 .\.venv\Scripts\python.exe -B -m src.evaluate --policy idm --split train --seed 0 --spawn-lateral 0.5 --render --output "$recovery/results" --telemetry "$recovery"
 ```
+
+Repeat `--expert` when training to combine normal IDM drives with recovery recordings. A seed can appear in multiple folders when its starting offset differs. The training manifest records how many usable decisions came from each folder.

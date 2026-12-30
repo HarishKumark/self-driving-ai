@@ -41,7 +41,8 @@ def expert_examples(run):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--expert", type=Path, required=True, help="Output folder from the IDM data collection.")
+    parser.add_argument("--expert", type=Path, action="append", required=True,
+                        help="Output folder from IDM data collection. Repeat to combine recordings.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--seed", type=int, default=42)
@@ -49,7 +50,12 @@ def main():
     if args.epochs < 1 or args.seed < 0:
         parser.error("Use positive epochs and a nonnegative seed")
 
-    observations, controls, seeds = expert_examples(args.expert)
+    if len({run.resolve() for run in args.expert}) != len(args.expert):
+        parser.error("List each expert folder once")
+    batches = [expert_examples(run) for run in args.expert]
+    observations = np.concatenate([inputs for inputs, _, _ in batches])
+    controls = np.concatenate([targets for _, targets, _ in batches])
+    seeds = sorted({seed for _, _, used_seeds in batches for seed in used_seeds})
     torch.set_num_threads(1)
     args.output.mkdir(parents=True, exist_ok=False)
     env = make_env("train")
@@ -78,7 +84,11 @@ def main():
                 writer.writerow((epoch, total_loss / len(inputs)))
         model.save(args.output / "final")
         summary = {
-            "method": "behavior cloning from IDM", "expert_run": str(args.expert),
+            "method": "behavior cloning from IDM",
+            "expert_runs": [
+                {"directory": str(run), "seeds": used_seeds, "examples": len(inputs)}
+                for run, (inputs, _, used_seeds) in zip(args.expert, batches, strict=True)
+            ],
             "training_seeds": seeds, "examples": len(inputs), "epochs": args.epochs,
             "seed": args.seed, "batch_size": 128, "learning_rate": 0.001,
             "loss_scale_steering_throttle": loss_scale.tolist(),
