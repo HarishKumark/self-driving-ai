@@ -55,12 +55,15 @@ def main():
     parser.add_argument("--checkpoint-every", type=int, default=8192)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--initialize-from", type=Path, help="Start with policy weights from a local PPO checkpoint.")
     args = parser.parse_args()
     rollout = PPO_SETTINGS["n_steps"]
     if any(value < rollout or value % rollout for value in (args.steps, args.checkpoint_every)):
         parser.error(f"--steps and --checkpoint-every must be positive multiples of {rollout}")
     if args.seed < 0 or args.threads < 1:
         parser.error("Set a nonnegative seed and at least one CPU thread")
+    if args.initialize_from is not None and not args.initialize_from.is_file():
+        parser.error("--initialize-from must point to an existing checkpoint ZIP")
     torch.set_num_threads(args.threads)
     args.output.mkdir(parents=True, exist_ok=False)
     metadata = {
@@ -72,6 +75,7 @@ def main():
         "device": "cpu",
         "policy": "MlpPolicy",
         "parameters": PPO_SETTINGS,
+        "initialize_from": str(args.initialize_from) if args.initialize_from else None,
         "train_seeds": list(SEEDS["train"]),
         "environment": scenario_config("train"),
         "python": platform.python_version(),
@@ -85,6 +89,11 @@ def main():
     started = perf_counter()
     try:
         model = PPO("MlpPolicy", env, device="cpu", seed=args.seed, **PPO_SETTINGS)
+        if args.initialize_from:
+            initial = PPO.load(args.initialize_from, device="cpu")
+            if initial.observation_space != env.observation_space or initial.action_space != env.action_space:
+                raise ValueError("Checkpoint observation and action spaces must match the training environment")
+            model.policy.load_state_dict(initial.policy.state_dict())
         model.set_logger(configure(str(args.output), ["stdout", "csv"]))
         callback = CheckpointCallback(
             save_freq=args.checkpoint_every, save_path=str(args.output / "checkpoints"), name_prefix="ppo",

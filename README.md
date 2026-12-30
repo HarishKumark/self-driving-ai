@@ -103,3 +103,10 @@ $expertRun = "data/expert-$(Get-Date -Format yyyyMMdd-HHmmss)"
 .\.venv-ppo-win\Scripts\python.exe -B -m src.imitate --expert $expertRun --output models/ppo-imitation
 .\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy ppo --checkpoint models/ppo-imitation/final.zip --split validation --seed 1002 --render --output "results/imitation-replay-$(Get-Date -Format yyyyMMdd-HHmmss)"
 ```
+
+To start a new PPO run with the imitation policy weights, use `--initialize-from`. PPO creates a fresh optimizer and timestep counter.
+
+```powershell
+.\.venv-ppo-win\Scripts\python.exe -B -m src.train --initialize-from models/ppo-imitation/final.zip --steps 8192 --checkpoint-every 4096 --output models/imitation-ppo
+.\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy ppo --checkpoint models/imitation-ppo/final.zip --split validation --output results/imitation-ppo-validation
+```
