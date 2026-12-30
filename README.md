@@ -62,4 +62,33 @@ The evaluator sums the reward returned by `env.step`. Collision rate is the frac
 - `results/<run>/comparison.svg` compares collision rate, route completion, reward, and success rate.
 - `data/<run>/<policy>/<seed>.npz` contains observations, applied controls, rewards, progress, collisions, and speed in meters per second. For N steps, observations have N + 1 rows. Row t is the policy input for step t, and row t + 1 is its resulting observation.
 
-PPO training, model checkpoints, and the 3D replay belong to Day 2. The existing Windows and WSL environments are used as-is for Day 1.
+## Run Day 2
+
+Use [requirements-ppo.txt](requirements-ppo.txt) to install the pinned CPU stack in separate virtual environments. The commands below run from the project root. Adjust the existing Linux Python path for your WSL checkout. If the separate MetaDrive installation lacks assets, link the matching 0.5.0 assets from the existing installation. Both environments use the same model and simulator package versions.
+
+```bash
+sim_venv=~/projects/self-driving-ai/.venv
+ppo_venv=~/projects/self-driving-ai/.venv-ppo
+uv venv --python "$sim_venv/bin/python" "$ppo_venv"
+uv pip install --python "$ppo_venv/bin/python" --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-first-match -r requirements-ppo.txt
+ln -s "$sim_venv/lib/python3.12/site-packages/metadrive/assets" "$ppo_venv/lib/python3.12/site-packages/metadrive/assets"
+"$ppo_venv/bin/python" -B -m unittest discover -s tests -v
+"$ppo_venv/bin/python" -B -m src.train --output models/ppo-smoke --steps 4096 --checkpoint-every 2048 --seed 42
+"$ppo_venv/bin/python" -B -m src.train --output models/ppo-main --steps 65536 --checkpoint-every 16384 --seed 42
+"$ppo_venv/bin/python" -B -m src.select_checkpoint --run models/ppo-main --output results/ppo-validation
+checkpoint=$("$ppo_venv/bin/python" -c 'import json; print(json.load(open("results/ppo-validation/selection.json"))["selected"]["checkpoint"])')
+"$ppo_venv/bin/python" -B -m src.evaluate --policy all --checkpoint "$checkpoint" --split test --output results/day2 --telemetry data/day2
+"$ppo_venv/bin/python" -B -m src.chart results/day2/{idm,independent,ppo}/summary.json --output results/day2/comparison.svg
+```
+
+The smoke and main runs start from their own seeded initial weights. Each training scenario cycle shuffles the 200 training seeds with a seeded generator. `training.json` records the model architecture, hyperparameters, parameter count, runtime, throughput, simulation configuration, and dependency versions. `train.monitor.csv` records per-episode training outcomes, and `progress.csv` contains PPO update metrics. `checkpoints/` holds periodic snapshots, and `final.zip` contains the final updated policy. Validation ranks candidates by success, then lower collision rate, route completion, and reward. An exact tie favors the final or latest periodic checkpoint.
+
+For the native Windows replay, use a checkpoint from the validation selection. The example starts the model on seed 1002. The window shows the autonomous replay and the evaluator saves a rendered frame and episode metrics. Use a fresh output directory for each replay.
+
+```powershell
+uv venv --python .\.venv\Scripts\python.exe .venv-ppo-win
+uv pip install --python .\.venv-ppo-win\Scripts\python.exe --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-first-match -r requirements-ppo.txt
+New-Item -ItemType Junction -Path .venv-ppo-win\Lib\site-packages\metadrive\assets -Target (Resolve-Path .venv\Lib\site-packages\metadrive\assets)
+$checkpoint = (Get-Content results/ppo-validation/selection.json -Raw | ConvertFrom-Json).selected.checkpoint
+.\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy ppo --checkpoint $checkpoint --split validation --seed 1002 --render --output results/ppo-demo
+```

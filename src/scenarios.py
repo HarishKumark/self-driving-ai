@@ -1,7 +1,3 @@
-from metadrive import MetaDriveEnv
-from metadrive.policy.idm_policy import IDMPolicy
-
-
 SEEDS = {
     "train": range(0, 200),
     "validation": range(1000, 1010),
@@ -40,6 +36,9 @@ def scenario_config(split, *, render=False):
 
 
 def make_env(split, *, idm=False, render=False):
+    from metadrive import MetaDriveEnv
+    from metadrive.policy.idm_policy import IDMPolicy
+
     config = scenario_config(split, render=render)
     if idm:
         config["agent_policy"] = IDMPolicy

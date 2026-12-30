@@ -4,6 +4,7 @@ import json
 import logging
 import platform
 from dataclasses import asdict, dataclass
+from hashlib import file_digest
 from importlib.metadata import version
 from pathlib import Path
 from statistics import mean
@@ -34,7 +35,7 @@ def applied_controls(info):
     return controls
 
 
-def run_episode(env, seed, controller, telemetry_path):
+def run_episode(env, seed, controller, telemetry_path, *, screenshot=None):
     observation, _ = env.reset(seed=seed)
     neutral_action = np.zeros(env.action_space.shape, dtype=env.action_space.dtype)
     observations = [observation.copy()]
@@ -49,6 +50,13 @@ def run_episode(env, seed, controller, telemetry_path):
         progress.append(info["route_completion"])
         collisions.append(info["crash"])
         speeds.append(info["velocity"])
+        if screenshot is not None and (len(rewards) == 40 or terminated or truncated):
+            from panda3d.core import Filename
+
+            if not screenshot.exists():
+                filename = Filename.fromOsSpecific(str(screenshot.resolve()))
+                if not env.engine.win.saveScreenshot(filename):
+                    raise RuntimeError(f"Could not save 3D frame to {screenshot}")
     if telemetry_path is not None:
         np.savez_compressed(
             telemetry_path, observations=np.asarray(observations, dtype=np.float32),
@@ -76,7 +84,7 @@ def summarize(episodes):
 
 
 def evaluate(policy, args):
-    seeds = list(SEEDS[args.split][:args.limit])
+    seeds = [args.seed] if args.seed is not None else list(SEEDS[args.split][:args.limit])
     output = args.output / policy
     output.mkdir(parents=True, exist_ok=False)
     telemetry = None
@@ -86,7 +94,17 @@ def evaluate(policy, args):
 
     settings = ControllerSettings()
     controller = None if policy == "idm" else LaneController(settings)
-    env = make_env(args.split, idm=controller is None)
+    dependencies = {name: version(name) for name in ("metadrive-simulator", "numpy", "gymnasium", "panda3d")}
+    controller_info = "MetaDrive IDMPolicy defaults" if controller is None else asdict(settings)
+    if policy == "ppo":
+        from src.ppo import PPOController, dependency_versions
+
+        controller = PPOController(args.checkpoint)
+        dependencies = dependency_versions()
+        with args.checkpoint.open("rb") as stream:
+            controller_info = {"checkpoint": str(args.checkpoint), "sha256": file_digest(stream, "sha256").hexdigest(),
+                               "deterministic": True}
+    env = make_env(args.split, idm=controller is None, render=args.render)
     observation_space = env.observation_space
     started = perf_counter()
     episodes = []
@@ -96,7 +114,8 @@ def evaluate(policy, args):
             writer.writeheader()
             for seed in seeds:
                 path = None if telemetry is None else telemetry / f"{seed}.npz"
-                episode = run_episode(env, seed, controller, path)
+                screenshot = output / "frame.png" if args.render else None
+                episode = run_episode(env, seed, controller, path, screenshot=screenshot)
                 episodes.append(episode)
                 writer.writerow(asdict(episode))
                 stream.flush()
@@ -112,15 +131,13 @@ def evaluate(policy, args):
         "policy": policy,
         "split": args.split,
         "seeds": seeds,
-        "environment": scenario_config(args.split),
-        "controller": "MetaDrive IDMPolicy defaults" if controller is None else asdict(settings),
+        "environment": scenario_config(args.split, render=args.render),
+        "controller": controller_info,
         "observation": {"shape": observation_space.shape, "dtype": str(observation_space.dtype)},
         "action": {"shape": [2], "low": -1, "high": 1, "order": ["steering", "throttle_brake"]},
         "platform": platform.platform(),
         "python": platform.python_version(),
-        "dependencies": {
-            name: version(name) for name in ("metadrive-simulator", "numpy", "gymnasium", "panda3d")
-        },
+        "dependencies": dependencies,
         "evaluation_duration_seconds": perf_counter() - started,
         **summarize(episodes),
     }
@@ -130,16 +147,31 @@ def evaluate(policy, args):
 
 def main():
     parser = argparse.ArgumentParser(description="Evaluate driving controllers on fixed MetaDrive seeds.")
-    parser.add_argument("--policy", choices=("idm", "independent", "both"), default="both")
+    parser.add_argument("--policy", choices=("idm", "independent", "both", "ppo", "all"), default="both")
     parser.add_argument("--split", choices=SEEDS, default="test")
-    parser.add_argument("--limit", type=int, help="Evaluate only the first N seeds in the split.")
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument("--limit", type=int, help="Evaluate only the first N seeds in the split.")
+    subset.add_argument("--seed", type=int, help="Replay a single scenario from the chosen split.")
+    parser.add_argument("--checkpoint", type=Path, help="Local PPO checkpoint ZIP produced by this project.")
+    parser.add_argument("--render", action="store_true", help="Open a native MetaDrive 3D window.")
     parser.add_argument("--output", type=Path, required=True, help="Directory for episode CSV and summary JSON.")
     parser.add_argument("--telemetry", type=Path, help="Directory for compressed per-episode telemetry.")
     args = parser.parse_args()
     if args.limit is not None and not 1 <= args.limit <= len(SEEDS[args.split]):
         parser.error(f"--limit must be between 1 and {len(SEEDS[args.split])} for this split")
+    if args.seed is not None and args.seed not in SEEDS[args.split]:
+        parser.error("--seed must belong to the chosen split")
+    needs_model = args.policy in ("ppo", "all")
+    if needs_model and (args.checkpoint is None or not args.checkpoint.is_file()):
+        parser.error("--policy ppo/all requires an existing --checkpoint ZIP")
+    if args.render and (args.seed is None or args.policy in ("both", "all")):
+        parser.error("--render requires an explicit --seed and a single policy")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    policies = ("idm", "independent") if args.policy == "both" else (args.policy,)
+    policies = {"both": ("idm", "independent"), "all": ("idm", "independent", "ppo")}.get(args.policy, (args.policy,))
+    if needs_model:
+        # Load the PyTorch DLLs before Panda3D initializes on Windows.
+        import src.ppo
+
     for policy in policies:
         report = evaluate(policy, args)
         logging.info("%s completed %d episodes in %.1f seconds", policy, report["episodes"],
