@@ -104,7 +104,7 @@ def evaluate(policy, args):
         with args.checkpoint.open("rb") as stream:
             controller_info = {"checkpoint": str(args.checkpoint), "sha256": file_digest(stream, "sha256").hexdigest(),
                                "deterministic": True}
-    env = make_env(args.split, idm=controller is None, render=args.render)
+    env = make_env(args.split, idm=controller is None, render=args.render, spawn_lateral=args.spawn_lateral)
     observation_space = env.observation_space
     started = perf_counter()
     episodes = []
@@ -131,7 +131,7 @@ def evaluate(policy, args):
         "policy": policy,
         "split": args.split,
         "seeds": seeds,
-        "environment": scenario_config(args.split, render=args.render),
+        "environment": scenario_config(args.split, render=args.render, spawn_lateral=args.spawn_lateral),
         "controller": controller_info,
         "observation": {"shape": observation_space.shape, "dtype": str(observation_space.dtype)},
         "action": {"shape": [2], "low": -1, "high": 1, "order": ["steering", "throttle_brake"]},
@@ -154,9 +154,15 @@ def main():
     subset.add_argument("--seed", type=int, help="Replay a single scenario from the chosen split.")
     parser.add_argument("--checkpoint", type=Path, help="Local PPO checkpoint ZIP produced by this project.")
     parser.add_argument("--render", action="store_true", help="Open a native MetaDrive 3D window.")
+    parser.add_argument("--spawn-lateral", type=float, default=0.0,
+                        help="IDM training spawn offset in meters from the lane center, positive toward the right.")
     parser.add_argument("--output", type=Path, required=True, help="Directory for episode CSV and summary JSON.")
     parser.add_argument("--telemetry", type=Path, help="Directory for compressed per-episode telemetry.")
     args = parser.parse_args()
+    if not -1.0 <= args.spawn_lateral <= 1.0:
+        parser.error("--spawn-lateral must be within one meter of the lane center")
+    if args.spawn_lateral and (args.split != "train" or args.policy != "idm"):
+        parser.error("--spawn-lateral changes only IDM demonstration runs on the training split")
     if args.limit is not None and not 1 <= args.limit <= len(SEEDS[args.split]):
         parser.error(f"--limit must be between 1 and {len(SEEDS[args.split])} for this split")
     if args.seed is not None and args.seed not in SEEDS[args.split]:

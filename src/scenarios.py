@@ -30,16 +30,19 @@ SIMULATION = {
 }
 
 
-def scenario_config(split, *, render=False):
+def scenario_config(split, *, render=False, spawn_lateral=0.0):
     seeds = SEEDS[split]
-    return dict(SIMULATION, start_seed=seeds.start, num_scenarios=len(seeds), use_render=render)
+    config = dict(SIMULATION, start_seed=seeds.start, num_scenarios=len(seeds), use_render=render)
+    if spawn_lateral:
+        config["vehicle_config"] = dict(SIMULATION["vehicle_config"], spawn_lateral=spawn_lateral)
+    return config
 
 
-def make_env(split, *, idm=False, render=False):
+def make_env(split, *, idm=False, render=False, spawn_lateral=0.0):
     from metadrive import MetaDriveEnv
     from metadrive.policy.idm_policy import IDMPolicy
 
-    config = scenario_config(split, render=render)
+    config = scenario_config(split, render=render, spawn_lateral=spawn_lateral)
     if idm:
         config["agent_policy"] = IDMPolicy
     return MetaDriveEnv(config)

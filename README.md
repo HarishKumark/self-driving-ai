@@ -110,3 +110,10 @@ To start a new PPO run with the imitation policy weights, use `--initialize-from
 .\.venv-ppo-win\Scripts\python.exe -B -m src.train --initialize-from models/ppo-imitation/final.zip --steps 8192 --checkpoint-every 4096 --output models/imitation-ppo
 .\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate --policy ppo --checkpoint models/imitation-ppo/final.zip --split validation --output results/imitation-ppo-validation
 ```
+
+To record a lane recovery example, use `--spawn-lateral 0.5` on an IDM training run. This starts the car half a meter to the right of the lane center. Use a negative offset to start on the left.
+
+```powershell
+$recovery = "data/recovery-$(Get-Date -Format yyyyMMdd-HHmmss)"
+.\.venv\Scripts\python.exe -B -m src.evaluate --policy idm --split train --seed 0 --spawn-lateral 0.5 --render --output "$recovery/results" --telemetry "$recovery"
+```

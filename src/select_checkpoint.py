@@ -21,7 +21,7 @@ def main():
     reports = [
         evaluate("ppo", SimpleNamespace(
             split="validation", limit=None, seed=None, output=args.output / checkpoint.stem,
-            telemetry=None, checkpoint=checkpoint, render=False,
+            telemetry=None, checkpoint=checkpoint, render=False, spawn_lateral=0.0,
         ))
         for checkpoint in [final, *candidates]
     ]
