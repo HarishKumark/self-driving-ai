@@ -1,5 +1,7 @@
 # MetaDrive driving prototype
 
+[Matched benchmark results and reproducibility files](benchmarks/matched/README.md) cover 50 validation scenarios and 100 held-out scenarios.
+
 ## Experiment 005 ? Lane keeping and collision avoidance
 
 Add `--lane-assist` to a `--policy ppo` evaluation or replay to test hybrid steering. The controller adds 0.8 times the centred lateral input (index 8) and 2.4 times the centred heading input (index 2) to the neural steering request, then clips to the actuator range. The checkpoint controls the pedal unless speed assistance is enabled.
@@ -81,7 +83,7 @@ The shared configuration in [src/scenarios.py](src/scenarios.py) uses one ego ve
 | Train | 0–199 | PPO rollouts |
 | Validation | 1000–1009 | Controller checks and future checkpoint selection |
 | Test | 2000–2049 | Historical benchmark |
-| Reserved | 3000?3099 | Future final evaluation, excluded from the CLI |
+| Completed held-out benchmark | 3000-3099 | Frozen hybrid, IDM and independent controller. Excluded from the general CLI. |
 
 Each policy runs once on every seed in the selected split in ascending order. Seeds reproduce the scenario inputs with the pinned simulation stack. Physics results can vary across operating systems, so compare policies on a single platform. The run summary records the platform, versions, controller settings, seed list, scenario configuration, and elapsed evaluation time.
 
