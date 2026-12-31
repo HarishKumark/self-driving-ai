@@ -2,7 +2,15 @@
 
 This project studies how well a learned driver can follow a route, stay in its lane and avoid collisions in MetaDrive. It compares a neural policy trained from driving demonstrations with MetaDrive's IDM driver, an independent rule-based controller and hybrids that add programmed assistance. All results are from simulation. The current driver uses state observations and lidar. Camera perception and real-world driving remain future work.
 
-## Latest validation results
+## Experiment 008 · Predictive collision avoidance
+
+On 100 matched **development** scenarios (1100–1199), preview steering with
+predictive lidar braking recorded **83 clean arrivals, 16 collision episodes
+and one road departure**. Preview steering alone recorded 79 clean arrivals.
+The brake recovered nine routes and introduced five crashes. It remains optional.
+See the [five-controller comparison, paired failures and reproduction commands](benchmarks/experiment008/README.md).
+
+## Validation results
 
 **Experiment 007 achieved 88% clean arrivals and a 12% collision episode rate.** The preview controller completed all seven routes where the frozen hybrid had left the road, but crashed on three routes the hybrid had completed cleanly. The preview controller remains experimental.
 
@@ -49,21 +57,23 @@ The assisted experiments kept the neural weights fixed. The unassisted BC-E runs
 | 005 · [Hybrid assistance](benchmarks/matched/README.md) | Speed assistance alone achieved 12 clean arrivals, lane assistance 33 and both together 40 out of 50. |
 | 006 · [Failure analysis](benchmarks/experiment006/README.md) | All seven validation departures triggered a continuous white-line flag. Three crashes involved vehicles and one involved a sidewalk. |
 | 007 · [Lane preview and close-range lidar](benchmarks/experiment007/README.md) | Road departures fell to zero. Collision episodes increased from four to six. |
+| 008 · [Predictive collision avoidance](benchmarks/experiment008/README.md) | On development seeds, the predictive hybrid reached 83 clean arrivals against 73 for frozen 005 and 78 for full 007. |
 
 ## Verify published results
 
-From the repository root, run both audits with Python 3.12. They read committed results and require no simulator, model weights or retraining.
+From the repository root, run all three audits with Python 3.12. They read committed results and require no simulator, model weights or retraining.
 
 ```powershell
 python -B -m benchmarks.matched.verify
 python -B -m benchmarks.experiment007.verify
+python -B -m benchmarks.experiment008.verify
 ```
 
 For simulator replays with the original local checkpoint, follow the [Experiment 006 instructions](benchmarks/experiment006/README.md) or [Experiment 007 instructions](benchmarks/experiment007/README.md).
 
 ## Roadmap
 
-**Experiment 008 · Predictive collision avoidance (planned).** First test the steering change separately from braking. Then measure how quickly surrounding traffic approaches and test earlier intervention. Track new crashes, recovered routes and departures together.
+Review the five new predictive braking crashes against steering alone and investigate how turns and occlusions affect lidar motion estimates. Keep the controller opt-in.
 
 Later work will address neural training stability across seeds and explore camera-based perception. Freeze future candidates before comparing them with IDM on fresh held-out scenarios.
 
