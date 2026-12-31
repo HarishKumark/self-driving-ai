@@ -181,3 +181,7 @@ $recovery = "data/recovery-$(Get-Date -Format yyyyMMdd-HHmmss)"
 Repeat `--expert` when training to combine normal IDM drives with recovery recordings. A seed can appear in multiple folders when its starting offset differs. The training manifest records how many usable decisions came from each folder.
 
 For a comparison without previous steering and pedal inputs, add `--mask-previous-controls` to `src.imitate`. This sets those two input features to their normalized neutral value of 0.5 during training. The checkpoint carries the setting, and evaluation and PPO initialized from that checkpoint apply the same mask automatically.
+
+[Experiment 006 — Hybrid validation failure analysis](benchmarks/experiment006/README.md)
+
+[Experiment 007 — Lane preview and close-range lidar](benchmarks/experiment007/README.md)
