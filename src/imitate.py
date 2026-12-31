@@ -8,7 +8,7 @@ from time import perf_counter
 
 import numpy as np
 
-from src.ppo import PPO, dependency_versions, torch
+from src.ppo import PPO, dependency_versions, mask_previous_controls, torch
 from src.scenarios import SEEDS, make_env
 from src.train import PPO_SETTINGS
 
@@ -46,6 +46,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--mask-previous-controls", action="store_true",
+                        help="Replace previous steering and pedal inputs with neutral values.")
     args = parser.parse_args()
     if args.epochs < 1 or args.seed < 0:
         parser.error("Use positive epochs and a nonnegative seed")
@@ -54,6 +56,8 @@ def main():
         parser.error("List each expert folder once")
     batches = [expert_examples(run) for run in args.expert]
     observations = np.concatenate([inputs for inputs, _, _ in batches])
+    if args.mask_previous_controls:
+        observations = mask_previous_controls(observations)
     controls = np.concatenate([targets for _, targets, _ in batches])
     seeds = sorted({seed for _, _, used_seeds in batches for seed in used_seeds})
     torch.set_num_threads(1)
@@ -82,6 +86,7 @@ def main():
                     optimizer.step()
                     total_loss += loss.item() * len(indices)
                 writer.writerow((epoch, total_loss / len(inputs)))
+        model.masks_previous_controls = args.mask_previous_controls
         model.save(args.output / "final")
         summary = {
             "method": "behavior cloning from IDM",
@@ -91,6 +96,7 @@ def main():
             ],
             "training_seeds": seeds, "examples": len(inputs), "epochs": args.epochs,
             "seed": args.seed, "batch_size": 128, "learning_rate": 0.001,
+            "masks_previous_controls": args.mask_previous_controls,
             "loss_scale_steering_throttle": loss_scale.tolist(),
             "duration_seconds": perf_counter() - started, "dependencies": dependency_versions(),
         }

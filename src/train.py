@@ -10,7 +10,7 @@ from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.logger import configure
 from stable_baselines3.common.monitor import Monitor
 
-from src.ppo import PPO, dependency_versions, torch
+from src.ppo import PPO, dependency_versions, mask_previous_controls, torch
 from src.scenarios import SEEDS, make_env, scenario_config
 
 
@@ -29,13 +29,17 @@ PPO_SETTINGS = {
 }
 
 
-class TrainingScenarios(gym.Wrapper):
+class TrainingScenarios(gym.ObservationWrapper):
     """Use every training scenario once per shuffled cycle."""
 
     def __init__(self, env):
         super().__init__(env)
         self.remaining = iter(())
         self.scenario_rng = np.random.default_rng()
+        self.masks_previous_controls = False
+
+    def observation(self, observation):
+        return mask_previous_controls(observation) if self.masks_previous_controls else observation
 
     def reset(self, *, seed=None, options=None):
         if seed is not None:
@@ -45,7 +49,8 @@ class TrainingScenarios(gym.Wrapper):
         if scenario is None:
             self.remaining = iter(self.scenario_rng.permutation(SEEDS["train"]))
             scenario = next(self.remaining)
-        return self.env.reset(seed=int(scenario))
+        observation, info = self.env.reset(seed=int(scenario))
+        return self.observation(observation), info
 
 
 def main():
@@ -84,7 +89,8 @@ def main():
     }
     manifest = args.output / "training.json"
     manifest.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-    env = Monitor(TrainingScenarios(make_env("train")), str(args.output / "train"),
+    scenarios = TrainingScenarios(make_env("train"))
+    env = Monitor(scenarios, str(args.output / "train"),
                   info_keywords=("env_seed", "route_completion", "arrive_dest", "crash"))
     started = perf_counter()
     try:
@@ -94,6 +100,9 @@ def main():
             if initial.observation_space != env.observation_space or initial.action_space != env.action_space:
                 raise ValueError("Checkpoint observation and action spaces must match the training environment")
             model.policy.load_state_dict(initial.policy.state_dict())
+            scenarios.masks_previous_controls = getattr(initial, "masks_previous_controls", False)
+            model.masks_previous_controls = scenarios.masks_previous_controls
+        metadata["masks_previous_controls"] = scenarios.masks_previous_controls
         model.set_logger(configure(str(args.output), ["stdout", "csv"]))
         callback = CheckpointCallback(
             save_freq=args.checkpoint_every, save_path=str(args.output / "checkpoints"), name_prefix="ppo",

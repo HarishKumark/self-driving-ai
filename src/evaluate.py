@@ -103,7 +103,7 @@ def evaluate(policy, args):
         dependencies = dependency_versions()
         with args.checkpoint.open("rb") as stream:
             controller_info = {"checkpoint": str(args.checkpoint), "sha256": file_digest(stream, "sha256").hexdigest(),
-                               "deterministic": True}
+                               "deterministic": True, "masks_previous_controls": controller.masks_previous_controls}
     env = make_env(args.split, idm=controller is None, render=args.render, spawn_lateral=args.spawn_lateral)
     observation_space = env.observation_space
     started = perf_counter()
