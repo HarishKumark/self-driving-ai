@@ -1,12 +1,77 @@
 # MetaDrive driving prototype
 
-[Matched benchmark results and reproducibility files](benchmarks/matched/README.md) cover 50 validation scenarios and 100 held-out scenarios.
+This project studies how well a learned driver can follow a route, stay in its lane and avoid collisions in MetaDrive. It compares a neural policy trained from driving demonstrations with MetaDrive's IDM driver, an independent rule-based controller and hybrids that add programmed assistance. All results are from simulation. The current driver uses state observations and lidar. Camera perception and real-world driving remain future work.
 
-## Experiment 005 ? Lane keeping and collision avoidance
+## Latest validation results
+
+**Experiment 007 achieved 88% clean arrivals and a 12% collision episode rate.** The preview controller completed all seven routes where the frozen hybrid had left the road, but crashed on three routes the hybrid had completed cleanly. The preview controller remains experimental.
+
+All three configurations used the same seed-42 BC-E checkpoint on validation seeds 1000–1049. The unassisted row shows what the network achieved alone.
+
+| Controller | Clean arrivals | Collision episodes | Departures | Mean route completion |
+| --- | ---: | ---: | ---: | ---: |
+| BC-E alone | 8/50 | 9/50 | 33/50 | 56.84% |
+| Frozen hybrid (005) | 40/50 | 4/50 | 7/50 | 87.56% |
+| Lane preview and close-range lidar (007) | 44/50 | 6/50 | 0/50 | 94.26% |
+
+A clean arrival means reaching the destination without any collision or road departure during the episode. A collision episode counts once regardless of the number of contacts. One frozen hybrid episode recorded both a collision and a departure. Mean absolute lane offset fell from 0.162 m to 0.099 m with preview.
+
+See the [matched validation data](benchmarks/matched/README.md#validation-and-selection) and [Experiment 007 episode data](benchmarks/experiment007/episodes.csv). Repeated use of these scenarios for development limits what they can establish about new roads.
+
+## Completed held-out benchmark
+
+The frozen hybrid, IDM and independent controller drove the same 100 scenarios (3000–3099). **Experiment 007 has no held-out result.** Its validation rate cannot be compared directly with the rates below.
+
+| Controller | Clean arrivals | Collision episodes | Departures | Mean route completion |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen hybrid (005) | 71/100 | 18/100 | 11/100 | 81.18% |
+| MetaDrive IDM | 61/100 | 29/100 | 11/100 | 76.98% |
+| Independent controller | 49/100 | 15/100 | 36/100 | 69.14% |
+
+All destination arrivals were clean. The hybrid alone succeeded on 17 scenarios and IDM alone on seven. The two-sided exact paired test gave p = 0.0639, so the observed advantage remains inconclusive at the 5% level. The saved summaries cannot identify the causes of the 18 hybrid collision episodes. See the [held-out protocol and audit](benchmarks/matched/README.md).
+
+## How the hybrid drives
+
+1. Collect IDM demonstrations on training seeds 0–199, including starts 0.5 m to either side of lane centre. Filter for clean arrivals and successful recovery.
+2. Train BC-E on CPU using behavioural cloning, balanced sampling and two hidden layers of 64 units each. The network receives 259 values including route cues and lidar, with previous controls masked. It predicts steering and throttle or braking.
+3. Apply lane feedback and a lidar-based speed limiter after inference. Experiment 007 also uses simulator lane geometry to anticipate curves and checks close-range lidar returns. The independent controller also reads simulator geometry and vehicle pose. These inputs matter when comparing systems.
+
+The assisted experiments kept the neural weights fixed. The unassisted BC-E runs with training seeds 42, 43 and 44 achieved 8, 1 and 9 clean arrivals respectively out of 50. Only seed 42 was evaluated with assistance.
+
+## Experiment history
+
+| Stage | Main finding |
+| --- | --- |
+| 001 · [Controller baselines](#run-day-1) | Established the IDM and independent controller evaluation pipeline. |
+| 002 · [PPO and imitation](benchmarks/windows/README.md) | On historical seeds 2000–2049, scratch PPO left the road 50 times and imitation plus PPO 42 times. Neither reached the destination. |
+| 003 · [Behavioural cloning and recovery](src/experiment003.py) | Compared normal and offset demonstrations with and without previous controls. BC-D achieved 2 clean arrivals in 50 validation drives. |
+| 004 · [Steering and recovery](src/experiment004.py) | Balanced sampling produced BC-E, with 8 clean arrivals in 50 drives for training seed 42. |
+| 005 · [Hybrid assistance](benchmarks/matched/README.md) | Speed assistance alone achieved 12 clean arrivals, lane assistance 33 and both together 40 out of 50. |
+| 006 · [Failure analysis](benchmarks/experiment006/README.md) | All seven validation departures triggered a continuous white-line flag. Three crashes involved vehicles and one involved a sidewalk. |
+| 007 · [Lane preview and close-range lidar](benchmarks/experiment007/README.md) | Road departures fell to zero. Collision episodes increased from four to six. |
+
+## Verify published results
+
+From the repository root, run both audits with Python 3.12. They read committed results and require no simulator, model weights or retraining.
+
+```powershell
+python -B -m benchmarks.matched.verify
+python -B -m benchmarks.experiment007.verify
+```
+
+For simulator replays with the original local checkpoint, follow the [Experiment 006 instructions](benchmarks/experiment006/README.md) or [Experiment 007 instructions](benchmarks/experiment007/README.md).
+
+## Roadmap
+
+**Experiment 008 · Predictive collision avoidance (planned).** First test the steering change separately from braking. Then measure how quickly surrounding traffic approaches and test earlier intervention. Track new crashes, recovered routes and departures together.
+
+Later work will address neural training stability across seeds and explore camera-based perception. Freeze future candidates before comparing them with IDM on fresh held-out scenarios.
+
+## Experiment 005 · Lane keeping and collision avoidance
 
 Add `--lane-assist` to a `--policy ppo` evaluation or replay to test hybrid steering. The controller adds 0.8 times the centred lateral input (index 8) and 2.4 times the centred heading input (index 2) to the neural steering request, then clips to the actuator range. The checkpoint controls the pedal unless speed assistance is enabled.
 
-Add `--speed-assist` to limit the pedal using simulator speed and the independent controller?s forward lidar corridor (?12 degrees and ?1.6 m). The limiter uses a 4 m standstill gap and 1.7 s following time. It requests full braking within 3 m plus 0.1 s of travel and estimated braking distance at 6 m/s?. These are simulation assumptions. Crossing traffic and side impacts can fall outside the corridor. Both assists run after neural inference and are recorded in the summary. Omit both flags to evaluate the learned policy alone.
+Add `--speed-assist` to limit the pedal using simulator speed and the independent controller's forward lidar corridor (±12 degrees and ±1.6 m). The limiter uses a 4 m standstill gap and 1.7 s following time. It requests full braking within 3 m plus 0.1 s of travel and estimated braking distance at 6 m/s². These are simulation assumptions. Crossing traffic and side impacts can fall outside the corridor. Both assists run after neural inference and are recorded in the summary. Omit both flags to evaluate the learned policy alone.
 
 Run the paired validation on Windows PowerShell using fresh output directories.
 
@@ -80,8 +145,8 @@ The shared configuration in [src/scenarios.py](src/scenarios.py) uses one ego ve
 
 | Split | Inclusive seeds | Purpose |
 | --- | --- | --- |
-| Train | 0–199 | PPO rollouts |
-| Validation | 1000–1009 | Controller checks and future checkpoint selection |
+| Train | 0–199 | IDM demonstrations and PPO rollouts |
+| Validation | 1000–1049 | Controller development and checkpoint selection |
 | Test | 2000–2049 | Historical benchmark |
 | Completed held-out benchmark | 3000-3099 | Frozen hybrid, IDM and independent controller. Excluded from the general CLI. |
 
@@ -181,7 +246,3 @@ $recovery = "data/recovery-$(Get-Date -Format yyyyMMdd-HHmmss)"
 Repeat `--expert` when training to combine normal IDM drives with recovery recordings. A seed can appear in multiple folders when its starting offset differs. The training manifest records how many usable decisions came from each folder.
 
 For a comparison without previous steering and pedal inputs, add `--mask-previous-controls` to `src.imitate`. This sets those two input features to their normalized neutral value of 0.5 during training. The checkpoint carries the setting, and evaluation and PPO initialized from that checkpoint apply the same mask automatically.
-
-[Experiment 006 — Hybrid validation failure analysis](benchmarks/experiment006/README.md)
-
-[Experiment 007 — Lane preview and close-range lidar](benchmarks/experiment007/README.md)
