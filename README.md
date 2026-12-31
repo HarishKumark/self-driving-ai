@@ -1,5 +1,17 @@
 # MetaDrive driving prototype
 
+## Experiment 004 · Steering and recovery
+
+From the repository root, supply a complete Experiment 003 directory including its demonstrations, manifest, BC-D checkpoint and validation diagnostics. Use a fresh output directory and the same simulator environment. The runner verifies source hashes and training seeds, then trains three masked CPU models with the BC-D seed and 10,000 batches of 128 decisions each.
+
+```powershell
+.\.venv-ppo-win\Scripts\python.exe -B -m src.experiment004 --source results/exp003-win-42 --output results/exp004-win-42
+```
+
+BC-E samples the first three seconds of left and right offset drives with 10% probability each. Remaining decisions receive 40% for near-neutral expert steering (absolute value at most 0.01) and 20% for each turn direction. These probabilities apply across draws with replacement. BC-F uses uniform sampling and triples the steering error weight for near-neutral labels or wrong-sign predictions during the offset recovery window. BC-G combines the two changes. All three use the original throttle loss and normal-data scales.
+
+The output manifest compares the saved BC-D baseline and new models across validation seeds 1000–1049. Positive steering turns left. The three-second lateral metric uses the simulator's current lane, which may change during a drive. Check arrival, collision and departure rates alongside steering bias. The repeated validation set supports development comparisons only.
+
 ## Experiment 003 · Behavioural cloning and lane recovery
 
 Run from this Git checkout with the existing CPU PPO environment and matching MetaDrive assets. Use a new output path each time. The WSL example uses the Linux environment in the checkout. For a small pipeline check replace `--full` with `--smoke` and change the output path.

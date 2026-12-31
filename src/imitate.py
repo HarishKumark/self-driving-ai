@@ -93,7 +93,7 @@ def main():
     fit(args, batches)
 
 
-def fit(args, batches, *, updates=None):
+def fit(args, batches, *, updates=None, sampling_weights=None, steering_loss=None):
     observations = np.concatenate([inputs for inputs, _, _ in batches])
     if args.mask_previous_controls:
         observations = mask_previous_controls(observations)
@@ -121,11 +121,18 @@ def fit(args, batches, *, updates=None):
                 total_loss = 0.0
                 if updates is None:
                     indices_for_epoch = torch.randperm(len(inputs), generator=order)
+                elif sampling_weights is not None:
+                    indices_for_epoch = torch.multinomial(
+                        sampling_weights, updates * 128, replacement=True, generator=order
+                    )
                 else:
                     indices_for_epoch = torch.randint(len(inputs), (updates * 128,), generator=order)
                 for indices in indices_for_epoch.split(128):
                     predictions, _, _ = policy(inputs[indices], deterministic=True)
-                    loss = ((predictions - targets[indices]) / loss_scale).square().mean()
+                    errors = ((predictions - targets[indices]) / loss_scale).square()
+                    loss = errors.mean()
+                    if steering_loss is not None:
+                        loss = loss + steering_loss(indices, predictions[:, 0], errors[:, 0])
                     optimizer.zero_grad()
                     loss.backward()
                     optimizer.step()
