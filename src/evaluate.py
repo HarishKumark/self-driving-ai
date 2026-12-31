@@ -27,6 +27,8 @@ class Episode:
     out_of_road: bool
     horizon_reached: bool
     termination_reason: str = ""
+    mean_abs_lateral_m: float = 0.0
+    max_abs_lateral_m: float = 0.0
 
 
 def lane_state(vehicle):
@@ -52,14 +54,17 @@ def run_episode(env, seed, controller, telemetry_path, *, screenshot=None):
     if telemetry_path is not None:
         geometry.append(lane_state(env.agent))
     departed = False
+    offsets = []
     terminated = truncated = False
     while not (terminated or truncated):
         action = neutral_action if controller is None else controller.act(env.agent, observation)
         observation, reward, terminated, truncated, info = env.step(action)
         departed |= bool(info["out_of_road"])
+        state = lane_state(env.agent)
+        offsets.append(abs(float(state[0])))
         if telemetry_path is not None:
             requested.append(info["raw_action"] if controller is None else action.copy())
-            geometry.append(lane_state(env.agent))
+            geometry.append(state)
         observations.append(observation.copy())
         controls.append(applied_controls(info))
         rewards.append(reward)
@@ -89,6 +94,7 @@ def run_episode(env, seed, controller, telemetry_path, *, screenshot=None):
     return Episode(
         seed, len(rewards), sum(rewards), float(progress[-1]), any(collisions),
         bool(info["arrive_dest"]), departed, bool(info["max_step"]), reason,
+        mean(offsets), max(offsets),
     )
 
 
@@ -99,6 +105,7 @@ def summarize(episodes):
         "collision_rate": mean(episode.collision for episode in episodes),
         "mean_route_completion": mean(episode.route_completion for episode in episodes),
         "mean_reward": mean(episode.reward for episode in episodes),
+        "mean_abs_lateral_m": mean(e.mean_abs_lateral_m for e in episodes),
         "success_rate": mean(episode.success for episode in episodes),
         "clean_arrival_rate": mean(e.success and not e.collision and not e.out_of_road for e in episodes),
         "road_departure_rate": mean(e.out_of_road for e in episodes),
@@ -123,10 +130,13 @@ def evaluate(policy, args):
     if policy == "ppo":
         from src.ppo import PPOController, dependency_versions
 
-        controller = PPOController(args.checkpoint)
+        controller = PPOController(args.checkpoint, lane_assist=getattr(args, "lane_assist", False),
+                                   speed_assist=getattr(args, "speed_assist", False))
         dependencies = dependency_versions()
         with args.checkpoint.open("rb") as stream:
             controller_info = {"checkpoint": str(args.checkpoint), "sha256": file_digest(stream, "sha256").hexdigest(),
+                               "lane_assist": controller.lane_assist,
+                               "speed_assist": bool(controller.speed_assist),
                                "deterministic": True, "masks_previous_controls": controller.masks_previous_controls}
     env = make_env(args.split, idm=controller is None, render=args.render, spawn_lateral=args.spawn_lateral)
     observation_space = env.observation_space
@@ -183,7 +193,13 @@ def main():
                         help="IDM training spawn offset in meters from the lane center, positive toward the right.")
     parser.add_argument("--output", type=Path, required=True, help="Directory for episode CSV and summary JSON.")
     parser.add_argument("--telemetry", type=Path, help="Directory for compressed per-episode telemetry.")
+    parser.add_argument("--lane-assist", action="store_true", help="Add lane feedback to neural steering")
+    parser.add_argument("--speed-assist", action="store_true", help="Limit neural throttle using forward lidar")
     args = parser.parse_args()
+    if args.speed_assist and args.policy != "ppo":
+        parser.error("--speed-assist requires --policy ppo")
+    if args.lane_assist and args.policy != "ppo":
+        parser.error("--lane-assist requires --policy ppo")
     if not -1.0 <= args.spawn_lateral <= 1.0:
         parser.error("--spawn-lateral must be within one meter of the lane center")
     if args.spawn_lateral and (args.split != "train" or args.policy != "idm"):

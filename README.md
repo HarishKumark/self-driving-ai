@@ -1,5 +1,22 @@
 # MetaDrive driving prototype
 
+## Experiment 005 ? Lane keeping and collision avoidance
+
+Add `--lane-assist` to a `--policy ppo` evaluation or replay to test hybrid steering. The controller adds 0.8 times the centred lateral input (index 8) and 2.4 times the centred heading input (index 2) to the neural steering request, then clips to the actuator range. The checkpoint controls the pedal unless speed assistance is enabled.
+
+Add `--speed-assist` to limit the pedal using simulator speed and the independent controller?s forward lidar corridor (?12 degrees and ?1.6 m). The limiter uses a 4 m standstill gap and 1.7 s following time. It requests full braking within 3 m plus 0.1 s of travel and estimated braking distance at 6 m/s?. These are simulation assumptions. Crossing traffic and side impacts can fall outside the corridor. Both assists run after neural inference and are recorded in the summary. Omit both flags to evaluate the learned policy alone.
+
+Run the paired validation on Windows PowerShell using fresh output directories.
+
+```powershell
+$run = "results/exp005-$(Get-Date -Format yyyyMMdd-HHmmss)"
+$common = @("--policy", "ppo", "--checkpoint", "results/exp004-win-42/BC-E/final.zip", "--split", "validation", "--lane-assist")
+.\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate @common --output "$run/lane" --telemetry "$run/lane/traces"
+.\.venv-ppo-win\Scripts\python.exe -B -m src.evaluate @common --speed-assist --output "$run/speed" --telemetry "$run/speed/traces"
+```
+
+Episode CSVs report mean and maximum absolute vehicle-centre displacement from the current lane centre in metres. The summary averages episode means. The current lane can switch during a drive, and those distances alone do not establish that the whole car stayed inside one lane.
+
 ## Experiment 004 · Steering and recovery
 
 From the repository root, supply a complete Experiment 003 directory including its demonstrations, manifest, BC-D checkpoint and validation diagnostics. Use a fresh output directory and the same simulator environment. The runner verifies source hashes and training seeds, then trains three masked CPU models with the BC-D seed and 10,000 batches of 128 decisions each.

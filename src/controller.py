@@ -49,10 +49,25 @@ class LaneController:
         error = (atan2(y, x) - vehicle.heading_theta + pi) % (2 * pi) - pi
         steering = settings.steering_gain * sin(error)
 
-        ranges = observation[-LIDAR_RAYS:][self.forward_rays] * LIDAR_RANGE
-        in_lane = (ranges < LIDAR_RANGE) & (np.abs(ranges * self.side_projection) <= 1.6)
-        gap = min(ranges[in_lane] * self.forward_projection[in_lane], default=LIDAR_RANGE)
+        gap = self.forward_gap(observation)
         following_speed = max(0.0, (gap - settings.standstill_gap_m) / settings.following_seconds)
         corner_speed = max(settings.corner_mps, settings.cruise_mps * (1.0 - 1.8 * abs(error)))
         throttle = settings.speed_gain * (min(following_speed, corner_speed) - vehicle.speed)
         return np.asarray(np.clip([steering, throttle], -1.0, 1.0), dtype=np.float32)
+
+    def forward_gap(self, observation):
+        ranges = observation[-LIDAR_RAYS:][self.forward_rays] * LIDAR_RANGE
+        in_lane = (ranges < LIDAR_RANGE) & (np.abs(ranges * self.side_projection) <= 1.6)
+        return min(ranges[in_lane] * self.forward_projection[in_lane], default=LIDAR_RANGE)
+
+    def limit_pedal(self, pedal, speed, observation):
+        """Simulation heuristic using distance from ego centre, in metres."""
+        gap = self.forward_gap(observation)
+        if gap >= LIDAR_RANGE:
+            return pedal
+        settings = self.settings
+        # Allow for vehicle nose, one decision interval and braking at 6 m/s?.
+        if gap <= 3.0 + 0.1 * speed + speed ** 2 / 12:
+            return -1.0
+        target = max(0.0, (gap - settings.standstill_gap_m) / settings.following_seconds)
+        return max(-1.0, min(pedal, settings.speed_gain * (target - speed)))
