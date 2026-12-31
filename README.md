@@ -1,5 +1,7 @@
 # MetaDrive driving prototype
 
+See the [four-controller benchmark](benchmarks/windows/README.md) for the matched Windows evaluation, chart and episode data.
+
 Simulation-only comparison of MetaDrive's built-in IDM policy and an independent lane-following controller. Day 1 uses the existing Python 3.12 environment with MetaDrive 0.5.0, Gymnasium 1.4.0, and NumPy 2.6.0. The test runner and SVG chart generator use the standard library.
 
 ## Run Day 1

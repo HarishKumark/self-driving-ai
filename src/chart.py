@@ -36,8 +36,8 @@ def comparison_svg(reports):
         first_row = y + 30
         y = first_row
         for report, value in zip(reports, values, strict=True):
-            policy = report["policy"]
-            color = COLORS.get(policy, "#536171")
+            policy = report.get("label", report["policy"])
+            color = COLORS.get(report["policy"], "#536171")
             x = origin + min(value, 0) * scale
             formatted = f"{value:.1%}" if percent else f"{value:.2f}"
             parts.extend([
@@ -56,11 +56,17 @@ def main():
     parser = argparse.ArgumentParser(description="Generate a comparison chart for matched evaluation runs.")
     parser.add_argument("summaries", type=Path, nargs="+")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--labels", nargs="+", help="One display name per summary, in input order")
     args = parser.parse_args()
     reports = [json.loads(path.read_text(encoding="utf-8")) for path in args.summaries]
     if any(report["seeds"] != reports[0]["seeds"] or report["split"] != reports[0]["split"]
            or report["environment"] != reports[0]["environment"] for report in reports[1:]):
         parser.error("All summaries must use the same split, seeds, and environment")
+    if args.labels:
+        if len(args.labels) != len(reports):
+            parser.error("Provide one label per summary")
+        for report, label in zip(reports, args.labels, strict=True):
+            report["label"] = label
     args.output.write_text(comparison_svg(reports), encoding="utf-8")
 
 

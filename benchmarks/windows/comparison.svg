@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="902" role="img">
+<title>MetaDrive driving policy comparison</title>
+<style>text{font:16px sans-serif;fill:#162438}.heading{font:bold 24px sans-serif}.metric{font:bold 17px sans-serif}</style>
+<rect width="760" height="902" fill="#f5f7fa"/>
+<text class="heading" x="28" y="38">MetaDrive driving policy comparison</text>
+<text x="28" y="65">50 matched test scenarios per policy</text>
+<text class="metric" x="28" y="113">Collision rate</text>
+<text x="28" y="143">IDM</text>
+<rect x="155" y="125" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="125" width="110.40" height="24" fill="#2259ac"/>
+<text x="634" y="143">24.0%</text>
+<text x="28" y="179">Independent</text>
+<rect x="155" y="161" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="161" width="73.60" height="24" fill="#994717"/>
+<text x="634" y="179">16.0%</text>
+<text x="28" y="215">Scratch PPO</text>
+<rect x="155" y="197" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="197" width="0.00" height="24" fill="#23784d"/>
+<text x="634" y="215">0.0%</text>
+<text x="28" y="251">Imitation + PPO</text>
+<rect x="155" y="233" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="233" width="101.20" height="24" fill="#23784d"/>
+<text x="634" y="251">22.0%</text>
+<path d="M 155.00 125 V 257" stroke="#536171"/>
+<text class="metric" x="28" y="317">Mean route completion</text>
+<text x="28" y="347">IDM</text>
+<rect x="155" y="329" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="329" width="372.45" height="24" fill="#2259ac"/>
+<text x="634" y="347">81.0%</text>
+<text x="28" y="383">Independent</text>
+<rect x="155" y="365" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="365" width="276.09" height="24" fill="#994717"/>
+<text x="634" y="383">60.0%</text>
+<text x="28" y="419">Scratch PPO</text>
+<rect x="155" y="401" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="401" width="36.21" height="24" fill="#23784d"/>
+<text x="634" y="419">7.9%</text>
+<text x="28" y="455">Imitation + PPO</text>
+<rect x="155" y="437" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="437" width="80.19" height="24" fill="#23784d"/>
+<text x="634" y="455">17.4%</text>
+<path d="M 155.00 329 V 461" stroke="#536171"/>
+<text class="metric" x="28" y="521">Mean episode reward</text>
+<text x="28" y="551">IDM</text>
+<rect x="155" y="533" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="533" width="460.00" height="24" fill="#2259ac"/>
+<text x="634" y="551">310.44</text>
+<text x="28" y="587">Independent</text>
+<rect x="155" y="569" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="569" width="332.79" height="24" fill="#994717"/>
+<text x="634" y="587">224.58</text>
+<text x="28" y="623">Scratch PPO</text>
+<rect x="155" y="605" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="605" width="26.47" height="24" fill="#23784d"/>
+<text x="634" y="623">17.87</text>
+<text x="28" y="659">Imitation + PPO</text>
+<rect x="155" y="641" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="641" width="77.23" height="24" fill="#23784d"/>
+<text x="634" y="659">52.12</text>
+<path d="M 155.00 533 V 665" stroke="#536171"/>
+<text class="metric" x="28" y="725">Success rate</text>
+<text x="28" y="755">IDM</text>
+<rect x="155" y="737" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="737" width="303.60" height="24" fill="#2259ac"/>
+<text x="634" y="755">66.0%</text>
+<text x="28" y="791">Independent</text>
+<rect x="155" y="773" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="773" width="119.60" height="24" fill="#994717"/>
+<text x="634" y="791">26.0%</text>
+<text x="28" y="827">Scratch PPO</text>
+<rect x="155" y="809" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="809" width="0.00" height="24" fill="#23784d"/>
+<text x="634" y="827">0.0%</text>
+<text x="28" y="863">Imitation + PPO</text>
+<rect x="155" y="845" width="460" height="24" rx="3" fill="#e1e7ee"/>
+<rect x="155.00" y="845" width="0.00" height="24" fill="#23784d"/>
+<text x="634" y="863">0.0%</text>
+<path d="M 155.00 737 V 869" stroke="#536171"/>
+</svg>

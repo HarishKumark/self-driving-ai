@@ -1,0 +1,129 @@
+{
+  "policy": "ppo",
+  "split": "test",
+  "seeds": [
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026,
+    2027,
+    2028,
+    2029,
+    2030,
+    2031,
+    2032,
+    2033,
+    2034,
+    2035,
+    2036,
+    2037,
+    2038,
+    2039,
+    2040,
+    2041,
+    2042,
+    2043,
+    2044,
+    2045,
+    2046,
+    2047,
+    2048,
+    2049
+  ],
+  "environment": {
+    "map": 3,
+    "traffic_density": 0.1,
+    "traffic_mode": "trigger",
+    "random_traffic": false,
+    "random_spawn_lane_index": true,
+    "accident_prob": 0.0,
+    "store_map": false,
+    "horizon": 1000,
+    "physics_world_step_size": 0.02,
+    "decision_repeat": 5,
+    "manual_control": false,
+    "discrete_action": false,
+    "driving_reward": 1.0,
+    "speed_reward": 0.1,
+    "use_lateral_reward": false,
+    "success_reward": 10.0,
+    "out_of_road_penalty": 5.0,
+    "crash_vehicle_penalty": 5.0,
+    "crash_object_penalty": 5.0,
+    "crash_sidewalk_penalty": 0.0,
+    "vehicle_config": {
+      "lidar": {
+        "num_lasers": 240,
+        "distance": 50
+      }
+    },
+    "start_seed": 2000,
+    "num_scenarios": 50,
+    "use_render": false
+  },
+  "controller": {
+    "checkpoint": "models\\ppo-main\\checkpoints\\ppo_65536_steps.zip",
+    "sha256": "9fb57862c8d800a6e3caf93c8c31f93f27f04db17ce391e95989dbb935f7cc8b",
+    "deterministic": true,
+    "masks_previous_controls": false
+  },
+  "observation": {
+    "shape": [
+      259
+    ],
+    "dtype": "float32"
+  },
+  "action": {
+    "shape": [
+      2
+    ],
+    "low": -1,
+    "high": 1,
+    "order": [
+      "steering",
+      "throttle_brake"
+    ]
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.16",
+  "dependencies": {
+    "stable-baselines3": "2.9.2",
+    "torch": "2.10.0+cpu",
+    "metadrive-simulator": "0.5.0",
+    "gymnasium": "1.4.0",
+    "numpy": "2.6.0",
+    "panda3d": "1.10.16"
+  },
+  "evaluation_duration_seconds": 33.772421600006055,
+  "episodes": 50,
+  "steps": 1932,
+  "collision_rate": 0,
+  "mean_route_completion": 0.07871380924722637,
+  "mean_reward": 17.866072330163256,
+  "success_rate": 0,
+  "out_of_road_episodes": 50,
+  "horizon_episodes": 0
+}
