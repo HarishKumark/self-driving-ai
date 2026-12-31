@@ -7,6 +7,14 @@ from types import SimpleNamespace
 from src.evaluate import evaluate
 
 
+RANKING = ["clean_arrival_rate", "mean_route_completion", "lower_road_departure_rate",
+           "lower_collision_rate", "success_rate", "mean_reward"]
+
+
+def rank_key(report):
+    return tuple(-report[key[6:]] if key.startswith("lower_") else report[key] for key in RANKING)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Rank PPO checkpoints using validation scenarios only.")
     parser.add_argument("--run", type=Path, required=True)
@@ -25,12 +33,9 @@ def main():
         ))
         for checkpoint in [final, *candidates]
     ]
-    ranked = sorted(reports, key=lambda report: (
-        report["success_rate"], -report["collision_rate"],
-        report["mean_route_completion"], report["mean_reward"],
-    ), reverse=True)
+    ranked = sorted(reports, key=rank_key, reverse=True)
     selection = {
-        "ranking": ["success_rate", "lower_collision_rate", "mean_route_completion", "mean_reward"],
+        "ranking": RANKING,
         "selected": ranked[0]["controller"],
         "candidates": ranked,
     }

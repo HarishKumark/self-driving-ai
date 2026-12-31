@@ -1,8 +1,9 @@
 SEEDS = {
     "train": range(0, 200),
-    "validation": range(1000, 1010),
+    "validation": range(1000, 1050),
     "test": range(2000, 2050),
 }
+RESERVED_FINAL = range(3000, 3100)
 LIDAR_RAYS = 240
 LIDAR_RANGE = 50
 SIMULATION = {

@@ -1,5 +1,31 @@
 # MetaDrive driving prototype
 
+## Experiment 003 · Behavioural cloning and lane recovery
+
+Run from this Git checkout with the existing CPU PPO environment and matching MetaDrive assets. Use a new output path each time. The WSL example uses the Linux environment in the checkout. For a small pipeline check replace `--full` with `--smoke` and change the output path.
+
+Windows PowerShell
+
+```powershell
+.\.venv-ppo-win\Scripts\python.exe -B -m src.experiment003 --full --seed 42 --output results/exp003-win-42
+```
+
+WSL
+
+```bash
+./.venv-ppo-wsl/bin/python -B -m src.experiment003 --full --seed 42 --output results/exp003-wsl-42
+```
+
+Full mode collects 600 IDM drives (seeds 0–199 at 0, −0.5 and +0.5 m) and validates each policy on 1000–1049. Smoke mode uses 0–2 and 1000–1001. Both use supervised learning only. BC-A and BC-C use normal drives. BC-B and BC-D pool all three folders. BC-C and BC-D mask inputs 5 and 6 during fitting and inference.
+
+Only collision-free on-road arrivals qualify. Offset demonstrations must also return to within 0.15 m of lane centre and 0.05 radians of lane heading for ten consecutive decisions within the first 60 steps. The loader checks the collection configuration, actual spawn, seeds, array shapes, action bounds and next-observation action history.
+
+Each 64×64 policy starts from the same seed. Adam uses a learning rate of 0.001, shared normal-data target scales and 10,000 batches of 128 uniformly sampled decisions with replacement (128 batches in smoke mode). Each masked/unmasked pair sees identical indices. A single seed measures one initialisation. Repeat with a different seed and fresh output path to assess stability.
+
+Read `manifest.json` for configuration, hashes, accepted data, durations and validation metrics. Each variant includes `training.json`, `loss.csv`, `final.zip`, `results/ppo/` and `diagnostics/ppo/`. Throughput is simulator decisions per evaluation second including telemetry writes. Use the validation order only for model selection.
+
+In NPZ traces, raw observations, signed lateral distance in metres and wrapped vehicle-minus-lane heading in radians have N+1 rows. Requested and applied controls at t link observation t to t+1. IDM requests use the simulator's internal raw action. Speed, reward, collision and progress describe the resulting step. Terminal flags and reason describe the episode. Geometry is diagnostic only and never appended to the 259 neural inputs.
+
 See the [four-controller benchmark](benchmarks/windows/README.md) for the matched Windows evaluation, chart and episode data.
 
 Simulation-only comparison of MetaDrive's built-in IDM policy and an independent lane-following controller. Day 1 uses the existing Python 3.12 environment with MetaDrive 0.5.0, Gymnasium 1.4.0, and NumPy 2.6.0. The test runner and SVG chart generator use the standard library.
@@ -25,7 +51,8 @@ The shared configuration in [src/scenarios.py](src/scenarios.py) uses one ego ve
 | --- | --- | --- |
 | Train | 0–199 | PPO rollouts |
 | Validation | 1000–1009 | Controller checks and future checkpoint selection |
-| Test | 2000–2049 | Final held-out comparison |
+| Test | 2000–2049 | Historical benchmark |
+| Reserved | 3000?3099 | Future final evaluation, excluded from the CLI |
 
 Each policy runs once on every seed in the selected split in ascending order. Seeds reproduce the scenario inputs with the pinned simulation stack. Physics results can vary across operating systems, so compare policies on a single platform. The run summary records the platform, versions, controller settings, seed list, scenario configuration, and elapsed evaluation time.
 
@@ -83,7 +110,7 @@ checkpoint=$("$ppo_venv/bin/python" -c 'import json; print(json.load(open("resul
 "$ppo_venv/bin/python" -B -m src.chart results/day2/{idm,independent,ppo}/summary.json --output results/day2/comparison.svg
 ```
 
-The smoke and main runs start from their own seeded initial weights. Each training scenario cycle shuffles the 200 training seeds with a seeded generator. `training.json` records the model architecture, hyperparameters, parameter count, runtime, throughput, simulation configuration, and dependency versions. `train.monitor.csv` records per-episode training outcomes, and `progress.csv` contains PPO update metrics. `checkpoints/` holds periodic snapshots, and `final.zip` contains the final updated policy. Validation ranks candidates by success, then lower collision rate, route completion, and reward. An exact tie favors the final or latest periodic checkpoint.
+The smoke and main runs start from their own seeded initial weights. Each training scenario cycle shuffles the 200 training seeds with a seeded generator. `training.json` records the model architecture, hyperparameters, parameter count, runtime, throughput, simulation configuration, and dependency versions. `train.monitor.csv` records per-episode training outcomes, and `progress.csv` contains PPO update metrics. `checkpoints/` holds periodic snapshots, and `final.zip` contains the final updated policy. Validation prioritises collision-free on-road arrival, then mean progress, fewer road departures, fewer collisions, arrival rate and mean reward. An exact tie favors the final or latest periodic checkpoint.
 
 For the native Windows replay, use a checkpoint from the validation selection. The example starts the model on seed 1002. The window shows the autonomous replay and the evaluator saves a rendered frame and episode metrics. Use a fresh output directory for each replay.
 

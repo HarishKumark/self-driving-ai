@@ -26,6 +26,14 @@ class Episode:
     success: bool
     out_of_road: bool
     horizon_reached: bool
+    termination_reason: str = ""
+
+
+def lane_state(vehicle):
+    lane = vehicle.lane
+    distance, lateral = lane.local_coordinates(vehicle.position)
+    angle = vehicle.heading_theta - lane.heading_theta_at(distance)
+    return lateral, (angle + np.pi) % (2 * np.pi) - np.pi
 
 
 def applied_controls(info):
@@ -40,10 +48,18 @@ def run_episode(env, seed, controller, telemetry_path, *, screenshot=None):
     neutral_action = np.zeros(env.action_space.shape, dtype=env.action_space.dtype)
     observations = [observation.copy()]
     controls, rewards, progress, collisions, speeds = [], [], [], [], []
+    requested, geometry = [], []
+    if telemetry_path is not None:
+        geometry.append(lane_state(env.agent))
+    departed = False
     terminated = truncated = False
     while not (terminated or truncated):
         action = neutral_action if controller is None else controller.act(env.agent, observation)
         observation, reward, terminated, truncated, info = env.step(action)
+        departed |= bool(info["out_of_road"])
+        if telemetry_path is not None:
+            requested.append(info["raw_action"] if controller is None else action.copy())
+            geometry.append(lane_state(env.agent))
         observations.append(observation.copy())
         controls.append(applied_controls(info))
         rewards.append(reward)
@@ -57,16 +73,22 @@ def run_episode(env, seed, controller, telemetry_path, *, screenshot=None):
                 filename = Filename.fromOsSpecific(str(screenshot.resolve()))
                 if not env.engine.win.saveScreenshot(filename):
                     raise RuntimeError(f"Could not save 3D frame to {screenshot}")
+    reasons = [key for key in ("arrive_dest", "out_of_road", "crash", "max_step") if info[key]]
+    reason = "+".join(reasons) or ("truncated" if truncated else "terminated")
     if telemetry_path is not None:
+        lateral, heading = np.asarray(geometry).T
         np.savez_compressed(
-            telemetry_path, observations=np.asarray(observations, dtype=np.float32),
+            telemetry_path, seed=seed, requested_controls=np.asarray(requested),
+            lateral_m=lateral, heading_error_rad=heading, termination_reason=reason,
+            terminated=terminated, truncated=truncated,
+            observations=np.asarray(observations, dtype=np.float32),
             applied_controls=np.asarray(controls), rewards=np.asarray(rewards),
             route_completion=np.asarray(progress), collision=np.asarray(collisions),
             speed_mps=np.asarray(speeds),
         )
     return Episode(
         seed, len(rewards), sum(rewards), float(progress[-1]), any(collisions),
-        bool(info["arrive_dest"]), bool(info["out_of_road"]), bool(info["max_step"]),
+        bool(info["arrive_dest"]), departed, bool(info["max_step"]), reason,
     )
 
 
@@ -78,6 +100,8 @@ def summarize(episodes):
         "mean_route_completion": mean(episode.route_completion for episode in episodes),
         "mean_reward": mean(episode.reward for episode in episodes),
         "success_rate": mean(episode.success for episode in episodes),
+        "clean_arrival_rate": mean(e.success and not e.collision and not e.out_of_road for e in episodes),
+        "road_departure_rate": mean(e.out_of_road for e in episodes),
         "out_of_road_episodes": sum(episode.out_of_road for episode in episodes),
         "horizon_episodes": sum(episode.horizon_reached for episode in episodes),
     }
@@ -141,6 +165,7 @@ def evaluate(policy, args):
         "evaluation_duration_seconds": perf_counter() - started,
         **summarize(episodes),
     }
+    report["steps_per_second"] = report["steps"] / report["evaluation_duration_seconds"]
     (output / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 

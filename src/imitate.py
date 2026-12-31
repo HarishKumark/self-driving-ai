@@ -9,28 +9,63 @@ from time import perf_counter
 import numpy as np
 
 from src.ppo import PPO, dependency_versions, mask_previous_controls, torch
-from src.scenarios import SEEDS, make_env
+from src.scenarios import SEEDS, make_env, scenario_config
 from src.train import PPO_SETTINGS
 
 
-def expert_examples(run):
+def recovered(lateral, heading):
+    # Ten consecutive centred, aligned decisions in the first six simulated seconds.
+    settled = (np.abs(lateral[1:61]) <= 0.15) & (np.abs(heading[1:61]) <= 0.05)
+    if len(settled) < 10:
+        return False
+    return bool(np.lib.stride_tricks.sliding_window_view(settled, 10).all(axis=1).any())
+
+
+def validate_trace(trace, steps, seed, offset):
+    observations = trace["observations"]
+    actions = trace["applied_controls"]
+    if steps < 1 or observations.shape != (steps + 1, 259) or actions.shape != (steps, 2):
+        raise ValueError(f"Invalid observation or control shape for seed {seed}")
+    if not np.all((observations >= 0) & (observations <= 1)) or not np.all(np.abs(actions) <= 1):
+        raise ValueError(f"Invalid observation or control values for seed {seed}")
+    if not np.allclose(2 * observations[1:, 5:7] - 1, actions, atol=1e-6):
+        raise ValueError(f"Misaligned controls for seed {seed}")
+    if offset is not None:
+        lateral, heading = trace["lateral_m"], trace["heading_error_rad"]
+        if any(a.shape != (steps + 1,) or not np.isfinite(a).all() for a in (lateral, heading)):
+            raise ValueError("Invalid geometry")
+        if trace["seed"].item() != seed or not np.isclose(lateral[0], offset, atol=0.02):
+            raise ValueError("Seed or spawn offset mismatch")
+        requested = trace["requested_controls"]
+        if requested.shape != actions.shape or not np.allclose(requested, actions, atol=1e-6):
+            raise ValueError("IDM request and actuator mismatch")
+        if trace["collision"].any() or "arrive_dest" not in trace["termination_reason"].item().split("+"):
+            raise ValueError("Episode outcome mismatch")
+        if offset and not recovered(lateral, heading):
+            return None
+    return observations[:-1], actions
+
+
+def expert_examples(run, *, offset=None, expected_seeds=None):
     with (run / "results" / "idm" / "episodes.csv").open(newline="", encoding="utf-8") as stream:
         episodes = list(csv.DictReader(stream))
     seeds = [int(row["seed"]) for row in episodes]
     if len(set(seeds)) != len(seeds) or any(seed not in SEEDS["train"] for seed in seeds):
         raise ValueError("Expected unique training seeds in the IDM episode CSV")
+    if offset is not None:
+        report = json.loads((run / "results/idm/summary.json").read_text())
+        if (report["policy"] != "idm" or report["split"] != "train" or seeds != report["seeds"]
+                or seeds != expected_seeds or report["environment"] != scenario_config("train", spawn_lateral=offset)):
+            raise ValueError("Unexpected demonstration provenance")
     observations, controls, used_seeds = [], [], []
     for seed, row in zip(seeds, episodes, strict=True):
         if row["success"] != "True" or row["collision"] != "False" or row["out_of_road"] != "False":
             continue
         with np.load(run / "idm" / f"{seed}.npz", allow_pickle=False) as trace:
-            inputs = trace["observations"][:-1]
-            targets = trace["applied_controls"]
-        steps = int(row["steps"])
-        if steps < 1 or inputs.shape != (steps, 259) or targets.shape != (steps, 2):
-            raise ValueError(f"Invalid observation or control shape for seed {seed}")
-        if not np.isfinite(inputs).all() or not np.all(np.abs(targets) <= 1):
-            raise ValueError(f"Invalid observation or control values for seed {seed}")
+            pair = validate_trace(trace, int(row["steps"]), seed, offset)
+        if pair is None:
+            continue
+        inputs, targets = pair
         observations.append(inputs)
         controls.append(targets)
         used_seeds.append(seed)
@@ -55,6 +90,10 @@ def main():
     if len({run.resolve() for run in args.expert}) != len(args.expert):
         parser.error("List each expert folder once")
     batches = [expert_examples(run) for run in args.expert]
+    fit(args, batches)
+
+
+def fit(args, batches, *, updates=None):
     observations = np.concatenate([inputs for inputs, _, _ in batches])
     if args.mask_previous_controls:
         observations = mask_previous_controls(observations)
@@ -71,21 +110,27 @@ def main():
         optimizer = torch.optim.Adam(policy.parameters(), lr=0.001)
         inputs = torch.as_tensor(observations, dtype=torch.float32)
         targets = torch.as_tensor(controls, dtype=torch.float32)
-        loss_scale = targets.std(dim=0, unbiased=False).clamp_min(0.1)
+        # Matched experiments use the same normal-data loss weights for all four arms.
+        reference = targets if updates is None else torch.as_tensor(batches[0][1], dtype=torch.float32)
+        loss_scale = reference.std(dim=0, unbiased=False).clamp_min(0.1)
         order = torch.Generator().manual_seed(args.seed)
         with (args.output / "loss.csv").open("w", newline="", encoding="utf-8") as stream:
             writer = csv.writer(stream)
             writer.writerow(("epoch", "mean_scaled_squared_error"))
             for epoch in range(1, args.epochs + 1):
                 total_loss = 0.0
-                for indices in torch.randperm(len(inputs), generator=order).split(128):
+                if updates is None:
+                    indices_for_epoch = torch.randperm(len(inputs), generator=order)
+                else:
+                    indices_for_epoch = torch.randint(len(inputs), (updates * 128,), generator=order)
+                for indices in indices_for_epoch.split(128):
                     predictions, _, _ = policy(inputs[indices], deterministic=True)
                     loss = ((predictions - targets[indices]) / loss_scale).square().mean()
                     optimizer.zero_grad()
                     loss.backward()
                     optimizer.step()
                     total_loss += loss.item() * len(indices)
-                writer.writerow((epoch, total_loss / len(inputs)))
+                writer.writerow((epoch, total_loss / len(indices_for_epoch)))
         model.masks_previous_controls = args.mask_previous_controls
         model.save(args.output / "final")
         summary = {
@@ -95,6 +140,7 @@ def main():
                 for run, (inputs, _, used_seeds) in zip(args.expert, batches, strict=True)
             ],
             "training_seeds": seeds, "examples": len(inputs), "epochs": args.epochs,
+            "updates_per_epoch": updates, "device": "cpu", "network": PPO_SETTINGS["policy_kwargs"],
             "seed": args.seed, "batch_size": 128, "learning_rate": 0.001,
             "masks_previous_controls": args.mask_previous_controls,
             "loss_scale_steering_throttle": loss_scale.tolist(),
@@ -102,6 +148,7 @@ def main():
         }
         (args.output / "training.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         print(f"Saved {args.output / 'final.zip'} after fitting {len(inputs)} examples from seeds {seeds}")
+        return summary
     finally:
         env.close()
 
