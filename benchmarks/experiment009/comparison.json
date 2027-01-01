@@ -1,0 +1,254 @@
+{
+  "targets": {
+    "clean_min": 0.85,
+    "collision_max": 0.12,
+    "departure_max": 0.01,
+    "completion_min": 0.91,
+    "regressions_max": 2
+  },
+  "combination_supported": false,
+  "results": {
+    "steering": {
+      "episodes": 100,
+      "steps": 42200,
+      "collision_rate": 0.2,
+      "mean_route_completion": 0.8878897633512779,
+      "mean_reward": 335.41212386149584,
+      "mean_abs_lateral_m": 0.07928011575802334,
+      "success_rate": 0.79,
+      "clean_arrival_rate": 0.79,
+      "road_departure_rate": 0.01,
+      "out_of_road_episodes": 1,
+      "horizon_episodes": 0,
+      "seconds": 340.9027699000144,
+      "steps_per_second": 123.78896191537874,
+      "timeout_rate": 0.0,
+      "speed_mps": 7.4506142119304055,
+      "pedal_steps": 0,
+      "intervention_rate": 0.0,
+      "active_steps": 0,
+      "affected_routes": 0,
+      "vs_steering": {
+        "recovered": [],
+        "regressions": [],
+        "new_collisions": []
+      },
+      "vs_predictive": {
+        "recovered": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158
+        ],
+        "regressions": [
+          1107,
+          1108,
+          1109,
+          1117,
+          1159,
+          1173,
+          1182,
+          1185,
+          1197
+        ],
+        "new_collisions": [
+          1107,
+          1108,
+          1109,
+          1117,
+          1159,
+          1173,
+          1182,
+          1185,
+          1197
+        ]
+      },
+      "targets_met": false
+    },
+    "predictive": {
+      "episodes": 100,
+      "steps": 45029,
+      "collision_rate": 0.16,
+      "mean_route_completion": 0.9103798315605943,
+      "mean_reward": 348.21122936758013,
+      "mean_abs_lateral_m": 0.08320615231188135,
+      "success_rate": 0.83,
+      "clean_arrival_rate": 0.83,
+      "road_departure_rate": 0.01,
+      "out_of_road_episodes": 1,
+      "horizon_episodes": 0,
+      "seconds": 361.39431199998944,
+      "steps_per_second": 124.59797651713266,
+      "timeout_rate": 0.0,
+      "speed_mps": 7.240399986100765,
+      "pedal_steps": 384,
+      "intervention_rate": 0.008527837615758734,
+      "active_steps": 386,
+      "affected_routes": 48,
+      "vs_steering": {
+        "recovered": [
+          1107,
+          1108,
+          1109,
+          1117,
+          1159,
+          1173,
+          1182,
+          1185,
+          1197
+        ],
+        "regressions": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158
+        ],
+        "new_collisions": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158
+        ]
+      },
+      "vs_predictive": {
+        "recovered": [],
+        "regressions": [],
+        "new_collisions": []
+      },
+      "targets_met": false
+    },
+    "rotation": {
+      "episodes": 100,
+      "steps": 44319,
+      "collision_rate": 0.17,
+      "mean_route_completion": 0.8970808239104903,
+      "mean_reward": 341.9487071277146,
+      "mean_abs_lateral_m": 0.08306245597045027,
+      "success_rate": 0.82,
+      "clean_arrival_rate": 0.82,
+      "road_departure_rate": 0.01,
+      "out_of_road_episodes": 1,
+      "horizon_episodes": 0,
+      "seconds": 354.36189310002374,
+      "steps_per_second": 125.06705958783871,
+      "timeout_rate": 0.0,
+      "speed_mps": 7.224326203637264,
+      "pedal_steps": 404,
+      "intervention_rate": 0.00911572914551321,
+      "active_steps": 406,
+      "affected_routes": 51,
+      "vs_steering": {
+        "recovered": [
+          1107,
+          1108,
+          1109,
+          1140,
+          1150,
+          1159,
+          1165,
+          1173,
+          1178,
+          1197
+        ],
+        "regressions": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158,
+          1176,
+          1186
+        ],
+        "new_collisions": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158,
+          1176,
+          1186
+        ]
+      },
+      "vs_predictive": {
+        "recovered": [
+          1140,
+          1150,
+          1165,
+          1178
+        ],
+        "regressions": [
+          1117,
+          1176,
+          1182,
+          1185,
+          1186
+        ],
+        "new_collisions": [
+          1117,
+          1176,
+          1182,
+          1185,
+          1186
+        ]
+      },
+      "targets_met": false
+    },
+    "association": {
+      "episodes": 100,
+      "steps": 45086,
+      "collision_rate": 0.16,
+      "mean_route_completion": 0.9103178016178542,
+      "mean_reward": 348.19037946278087,
+      "mean_abs_lateral_m": 0.08343024734989611,
+      "success_rate": 0.83,
+      "clean_arrival_rate": 0.83,
+      "road_departure_rate": 0.01,
+      "out_of_road_episodes": 1,
+      "horizon_episodes": 0,
+      "seconds": 360.14739319999353,
+      "steps_per_second": 125.18763387234426,
+      "timeout_rate": 0.0,
+      "speed_mps": 7.23107487401189,
+      "pedal_steps": 401,
+      "intervention_rate": 0.008894113472031229,
+      "active_steps": 403,
+      "affected_routes": 51,
+      "vs_steering": {
+        "recovered": [
+          1107,
+          1108,
+          1109,
+          1117,
+          1159,
+          1173,
+          1182,
+          1185,
+          1197
+        ],
+        "regressions": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158
+        ],
+        "new_collisions": [
+          1100,
+          1127,
+          1134,
+          1155,
+          1158
+        ]
+      },
+      "vs_predictive": {
+        "recovered": [],
+        "regressions": [],
+        "new_collisions": []
+      },
+      "targets_met": false
+    }
+  }
+}

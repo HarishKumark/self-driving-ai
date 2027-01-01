@@ -2,6 +2,17 @@
 
 This project studies how well a learned driver can follow a route, stay in its lane and avoid collisions in MetaDrive. It compares a neural policy trained from driving demonstrations with MetaDrive's IDM driver, an independent rule-based controller and hybrids that add programmed assistance. All results are from simulation. The current driver uses state observations and lidar. Camera perception and real-world driving remain future work.
 
+## Experiment 009 · Predictive braking robustness
+
+On 100 matched development routes, signed ego rotation compensation achieved
+82 clean arrivals and gated cluster association achieved 83. Original 008
+also achieved 83. Both changes retained all five original regressions against
+preview steering alone. The default remains unchanged.
+
+[Experiment 009 report and reproduction](benchmarks/experiment009/README.md) |
+[Comparison chart](benchmarks/experiment009/comparison.svg) |
+[Failure analysis](benchmarks/experiment009/failure-analysis.md)
+
 ## Experiment 008 · Predictive collision avoidance
 
 On 100 matched **development** scenarios (1100–1199), preview steering with
@@ -58,22 +69,24 @@ The assisted experiments kept the neural weights fixed. The unassisted BC-E runs
 | 006 · [Failure analysis](benchmarks/experiment006/README.md) | All seven validation departures triggered a continuous white-line flag. Three crashes involved vehicles and one involved a sidewalk. |
 | 007 · [Lane preview and close-range lidar](benchmarks/experiment007/README.md) | Road departures fell to zero. Collision episodes increased from four to six. |
 | 008 · [Predictive collision avoidance](benchmarks/experiment008/README.md) | On development seeds, the predictive hybrid reached 83 clean arrivals against 73 for frozen 005 and 78 for full 007. |
+| 009 · [Predictive robustness](benchmarks/experiment009/README.md) | Neither signed rotation nor one-to-one matching reduced collisions versus 008. |
 
 ## Verify published results
 
-From the repository root, run all three audits with Python 3.12. They read committed results and require no simulator, model weights or retraining.
+From the repository root, run all four audits with Python 3.12. They read committed results and require no simulator, model weights or retraining.
 
 ```powershell
 python -B -m benchmarks.matched.verify
 python -B -m benchmarks.experiment007.verify
 python -B -m benchmarks.experiment008.verify
+python -B -m benchmarks.experiment009.verify
 ```
 
 For simulator replays with the original local checkpoint, follow the [Experiment 006 instructions](benchmarks/experiment006/README.md) or [Experiment 007 instructions](benchmarks/experiment007/README.md).
 
 ## Roadmap
 
-Review the five new predictive braking crashes against steering alone and investigate how turns and occlusions affect lidar motion estimates. Keep the controller opt-in.
+Investigate braking onset, strength and release for crossing traffic, tracking both recovered routes and newly introduced crashes. Keep the controller opt-in.
 
 Later work will address neural training stability across seeds and explore camera-based perception. Freeze future candidates before comparing them with IDM on fresh held-out scenarios.
 
